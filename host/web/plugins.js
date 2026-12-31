@@ -129,8 +129,12 @@ function permissionDialog(request) {
     if (listenersInstalled) return;
     listenersInstalled = true;
   if (window.freehand?.plugins?.onStateChanged) {
-    window.freehand.plugins.onStateChanged((change) => PluginStateClient.dispatch(change));
+    window.freehand.plugins.onStateChanged((change) => {
+      PluginStateClient.dispatch(change);
+      window.FreeHandRenderHooks?.handleStateChange?.(change);
+    });
   }
+  void refreshRenderHooks();
   // 全局只注册一次：主进程收到 sidecar 的权限询问后转发到渲染层，用户选择再回执。
   if (window.freehand?.plugins?.onPermissionRequest) {
     window.freehand.plugins.onPermissionRequest(async (request) => {
@@ -178,6 +182,7 @@ function permissionDialog(request) {
         }
         if (C.alive()) C.draw();
         void refreshPluginTabs?.();
+        void refreshRenderHooks();                  // 渲染钩子随插件列表刷新（启用/停用/权限变化立即生效）
         window.FreeHandModelPicker?.refresh?.();   // 模型选框插件随插件列表刷新（启用/停用/权限变化立即生效）
       };
       // 重新加载插件（热替换）：sidecar 从记录的源目录重新复制并原子切换，已激活插件自动重启，界面模块缓存失效。
@@ -716,6 +721,93 @@ function permissionDialog(request) {
       return false;
     }
   }
+
+
+  // 渲染 Hook 宿主（ui.render_hook）：按已安装列表找启用且允许该能力的插件，加载其界面模块并调用 renderHook(host)，
+  // 为官方界面提供消息渲染、查找前、代码高亮、抽屉关闭等通用时机；任何失败回退官方行为。
+  const renderHookState = { hook: null, recordKey: "", loading: null };
+
+  /** 动态 import 插件的界面模块（一次性资源票据鉴权，避免 eval）。 */
+  async function importPluginUi(record) {
+    const path = `/api/plugins/${encodeURIComponent(record.id)}/ui/index.js`;
+    const { ticket } = await api(`/api/ticket?scope=${encodeURIComponent(path)}`);
+    return import(withTicket(path, ticket));
+  }
+
+  /** 重新查找合格插件并重建渲染 Hook；插件停用、卸载或权限关闭时释放 Hook。 */
+  async function refreshRenderHooks() {
+    if (!window.freehand?.plugins?.list) return;
+    if (renderHookState.loading) return renderHookState.loading;
+    renderHookState.loading = (async () => {
+      try {
+        const reply = await window.freehand.plugins.list();
+        const records = reply?.ok && Array.isArray(reply.result) ? reply.result : [];
+        const record = records.find((item) => {
+          if (!(item.status === "active" || item.status === "loaded")) return false;
+          const modes = Object.fromEntries((item.permissions || []).map((p) => [p.name, p.mode]));
+          return item.requires?.["ui.render_hook"] && modes["ui.render_hook"] === "allow";
+        });
+        const key = record ? `${record.id}@${record.version || record.sha256 || ""}` : "";
+        if (!record) {
+          renderHookState.hook?.dispose?.();
+          renderHookState.hook = null;
+          renderHookState.recordKey = "";
+          return;
+        }
+        if (key === renderHookState.recordKey && renderHookState.hook) return;
+        renderHookState.hook?.dispose?.();
+        renderHookState.hook = null;
+        const module = await importPluginUi(record);
+        if (typeof module.renderHook !== "function") return;
+        const host = {
+          id: record.id,
+          stateGet: async (namespace) => {
+            const reply2 = await window.freehand.plugins.stateGet(record.id, namespace);
+            if (!reply2?.ok) throw new Error(typeof reply2?.error === "string" ? reply2.error : reply2?.error?.code || "StateReadFailed");
+            return reply2.result ?? null;
+          },
+          stateSet: async (namespace, value, expectedRevision) => {
+            const reply2 = await window.freehand.plugins.stateSet(record.id, namespace, value, expectedRevision);
+            if (!reply2?.ok) throw new Error(typeof reply2?.error === "string" ? reply2.error : reply2?.error?.code || "StateWriteFailed");
+            return reply2.result ?? null;
+          },
+          toast: (message) => toast(message),
+        };
+        const hook = module.renderHook(host);
+        await hook.init?.();
+        renderHookState.hook = hook;
+        renderHookState.recordKey = key;
+      } catch (error) {
+        console.warn("[freehand-plugins] render hook unavailable:", error);
+        renderHookState.hook?.dispose?.();
+        renderHookState.hook = null;
+        renderHookState.recordKey = "";
+      } finally {
+        renderHookState.loading = null;
+      }
+    })();
+    return renderHookState.loading;
+  }
+
+  // 官方文件只通过该门面调用渲染钩子；没有合格插件时全部退化为官方原样。
+  window.FreeHandRenderHooks = {
+    refresh: () => void refreshRenderHooks(),
+    message: (node, text) => {
+      try { return Boolean(renderHookState.hook?.message?.(node, text)); } catch { return false; }
+    },
+    beforeFind: (scope) => {
+      try { renderHookState.hook?.beforeFind?.(scope); } catch { /* 钩子异常不影响查找 */ }
+    },
+    code: (code, lang) => {
+      try { return renderHookState.hook?.code?.(code, lang); } catch { return undefined; }
+    },
+    drawerClosed: () => {
+      try { renderHookState.hook?.drawerClosed?.(); } catch { /* 钩子异常不影响关闭 */ }
+    },
+    handleStateChange: (change) => {
+      if (!change?.namespace || change.namespace === "performance.settings") void refreshRenderHooks();
+    },
+  };
 
   window.FreeHandPlugins = { install, extendSettings, attachSettings, renderWorkbenchPanel,
     isPluginTab: (tab) => pluginTabOf(tab) !== null };

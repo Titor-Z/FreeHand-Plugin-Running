@@ -112,17 +112,18 @@ v0 能力目录由宿主实现并随迭代扩充：
 
 | 能力 | 作用域 | 默认授予 | 说明 |
 |---|---|---|---|
-| `ui.drawer` / `ui.command` / `ui.settings` / `ui.panel` / `ui.model_picker` | `ui` | `allow` | 抽屉页、命令面板项、设置页、工作台/设置面板接管（`ui.panel`，如自定义用量页）、模型选框增强（`ui.model_picker`，显示/隐藏与思考/上下文窗口偏好） |
+| `ui.drawer` / `ui.command` / `ui.settings` / `ui.panel` / `ui.model_picker` / `ui.render_hook` | `ui` | `allow` | 抽屉页、命令面板项、设置页、工作台/设置面板接管（`ui.panel`）、模型选框增强（`ui.model_picker`）、通用界面渲染钩子（`ui.render_hook`：消息渲染、代码高亮、查找前、抽屉关闭） |
 | `config.namespace` | `config` | `allow` | 仅插件自身 `config.json` 命名空间 |
 | `state.shared.read` / `state.shared.write` | `config` | `allow` | 全局共享命名空间状态（任意插件可读，命名空间只有拥有者可写） |
 | `api.action` | `host` | `allow` | 注册限定前缀的 `/api/*` action |
 | `host.call` | `host` | `allow` | 插件作用域的 Zig sidecar RPC |
+| `host.performance` | `host` | `allow` | 写入运行时性能开关（启动调优、通知窗口回收、历史分页窗口），由宿主适配层读取执行 |
 | `i18n` | `ui` | `allow` | 追加 UI chrome 词条 |
 | `config.bridge.pricing` | `config` | `ask` | 写入 `pricing_per_token`、发布计价文件等配置桥梁 |
 | `connector.rewrite` | `host` | `ask` | 进入请求路径的连接预设与中转 |
 | `prompt.note` / `transcript.edit` / `tool.register` | `model` | `ask` | 预留模型面能力，待宿主实现后进入目录 |
 
-共 16 项能力；每项权限按插件持久化三态模式 `allow`（总是允许）/ `ask`（使用时提示，弹 Android 式授权框）/ `deny`（关闭），并写入 `state.json` 的 `modes`。关闭或提示某项权限只限制依赖该能力的行为，不停用插件；默认模式来自能力目录（默认能力 `allow`，敏感能力 `ask`）。新增模型面能力时先由宿主实现并发布到目录，再由插件声明。
+共 18 项能力；每项权限按插件持久化三态模式 `allow`（总是允许）/ `ask`（使用时提示，弹 Android 式授权框）/ `deny`（关闭），并写入 `state.json` 的 `modes`。关闭或提示某项权限只限制依赖该能力的行为，不停用插件；默认模式来自能力目录（默认能力 `allow`，敏感能力 `ask`）。新增模型面能力时先由宿主实现并发布到目录，再由插件声明。
 
 ## 7. 模块结构与设计模式
 

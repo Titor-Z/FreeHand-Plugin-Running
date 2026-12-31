@@ -35,6 +35,43 @@ _CURRENCY_CACHE: dict[str, Any] = {"path": None, "mtime_ns": None, "symbol": "$"
 CURRENCY_SYMBOLS: dict[str, str] = {"USD": "$", "CNY": "¥", "EUR": "€", "GBP": "£", "JPY": "¥", "HKD": "HK$"}
 
 
+
+# 性能优化插件开关：共享状态命名空间 performance.settings，由插件写入、宿主适配层读取。
+PERF_SETTINGS_NAMESPACE = "performance.settings"
+_PERF_SETTINGS_CACHE: dict[str, Any] = {"stamp": None, "enabled": {}}
+
+
+def performance_settings() -> dict[str, bool]:
+    """读取性能优化插件开关；插件未启用或开关文件缺失时返回空字典（全部按官方默认）。"""
+    home = os.environ.get("FREEHAND_HOME") or os.path.join(os.path.expanduser("~"), ".freehand")
+    state_path = os.path.join(home, "marketplace", "state.json")
+    settings_path = os.path.join(home, "marketplace", "state", PERF_SETTINGS_NAMESPACE + ".json")
+    try:
+        stamp = (state_path, os.stat(state_path).st_mtime_ns, settings_path, os.stat(settings_path).st_mtime_ns)
+    except OSError:
+        return {}
+    if _PERF_SETTINGS_CACHE["stamp"] == stamp:
+        return _PERF_SETTINGS_CACHE["enabled"]
+    enabled: dict[str, bool] = {}
+    try:
+        with open(state_path, encoding="utf-8") as handle:
+            state = json.load(handle)
+        record = (state.get("installed") or {}).get("performance") or {}
+        if record.get("enabled") is True and record.get("status") in ("active", "loaded"):
+            with open(settings_path, encoding="utf-8") as handle:
+                value = (json.load(handle).get("value") or {}).get("enabled") or {}
+            enabled = {key: bool(flag) for key, flag in value.items() if isinstance(flag, bool)}
+    except (OSError, ValueError, AttributeError):
+        enabled = {}
+    _PERF_SETTINGS_CACHE.update(stamp=stamp, enabled=enabled)
+    return enabled
+
+
+def performance_enabled(key: str) -> bool:
+    """某个性能开关是否开启；未安装性能优化插件时为 False。"""
+    return performance_settings().get(key) is True
+
+
 def publish_path() -> str:
     """计价器发布文件的绝对路径：~/.FreeHand/pricing.json。"""
     return os.path.join(os.path.expanduser("~"), PUBLISH_DIRNAME, PUBLISH_FILENAME)
@@ -232,6 +269,8 @@ def history_page_limits(query: dict[str, Any]) -> dict[str, int]:
 
     只影响每次打开会话/加载更早消息时渲染的 DOM 规模，完整历史仍可按页继续加载。
     """
+    if not performance_enabled("historyPageLimits"):
+        return {}
     def clamp(name: str, default: int, low: int, high: int) -> int:
         try:
             value = int(query.get(name, default))

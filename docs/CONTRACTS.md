@@ -313,3 +313,12 @@ bun run src/cli.ts --input plugins.txt --output site/index.json --title "Local P
   - 本地换算胜出时不写 `cost_symbol`，显示符号沿用计价器发布文件 `currency.symbol`；网关胜出时 `published_currency(meta)` 取会话符号（如 `¥`）。
   - 用量服务（Zig）：事件解析 `cost_currency`（币种符号）与 `cost_parts`（四项分项）并随事件保存进 checkpoint；费用构成**优先用事件自带 `cost_parts`**（`other = max(cost - 四项和, 0)`，网关四项和恒等于 cost 故为 0），无分项时才回退本地费率 × token 估算再缩放，仍无费率则计入「其他」。发布文件未显式设置货币时，展示币种取费用占比最大的事件币种；显式设置时以发布文件为准。
 - 本地计价器（price-manager）只管直连厂商与显式配置过的模型；未配置的网关模型直接透传网关费用。
+
+## 性能开关与渲染钩子（性能优化插件）
+
+- 能力：`ui.render_hook`（界面作用域，默认允许）与 `host.performance`（宿主作用域，默认允许）。
+- 插件界面模块导出 `renderHook(host)`，返回对象可包含 `message(node, text)`、`beforeFind(scope)`、`code(code, lang)`、`drawerClosed()` 与 `dispose()`；宿主在插件启用且权限允许时加载，停用或权限关闭即释放并回退官方行为。
+- 性能开关保存在共享状态命名空间 `performance.settings`：`{ "enabled": { "lazyMarkdown": true, "lazyCodeHighlight": true, "idleMemoryRelease": true, "disposeDom": true, "historyPageLimits": true, "noticeRecycle": true, "startupTuning": true, "lowEndMode": false } }`。
+- 宿主适配层读取该文件时同时校验 `state.json` 中 `performance` 插件处于启用且 `active/loaded`；插件停用、卸载或文件缺失时全部按官方默认（不启用任何优化）。
+- `startupTuning` 与 `lowEndMode` 在应用启动前读取，修改后需重启生效；其余开关即时生效。
+- 宿主适配层文件位于 `FreeHand-Plugin-Running/host/`（desktop / python / web），FreeHand 仓库只保留官方源码中的单行哨兵钩子。

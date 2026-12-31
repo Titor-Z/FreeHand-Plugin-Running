@@ -88,6 +88,11 @@ pub const CapabilityCatalog = struct {
             .title = "模型选框增强", .description = "在输入框的模型选框里管理模型：显示或隐藏模型、记住每个模型的思考强度与上下文窗口。",
         });
         try catalog.entries.append(allocator, .{
+            .name = "ui.render_hook", .version = "1.0.0", .scope = .ui,
+            .binding = "web/plugins.js:renderHooks", .default_granted = true, .requires_consent = false,
+            .title = "界面渲染钩子", .description = "在消息渲染、代码高亮、抽屉关闭与页面空闲等时机运行插件提供的界面增强代码。",
+        });
+        try catalog.entries.append(allocator, .{
             .name = "config.namespace", .version = "1.0.0", .scope = .config,
             .binding = "~/.freehand/plugins/<id>/config.json", .default_granted = true, .requires_consent = false,
             .title = "插件配置存储", .description = "保存或读取该插件自己的配置，不访问其他插件的数据。",
@@ -111,6 +116,11 @@ pub const CapabilityCatalog = struct {
             .name = "host.call", .version = "1.0.0", .scope = .host,
             .binding = "preload.js:contextBridge", .default_granted = true, .requires_consent = false,
             .title = "调用插件后台", .description = "向该插件的后台任务发起调用并接收结果。",
+        });
+        try catalog.entries.append(allocator, .{
+            .name = "host.performance", .version = "1.0.0", .scope = .host,
+            .binding = "marketplace/state/performance.settings", .default_granted = true, .requires_consent = false,
+            .title = "性能开关", .description = "写入运行时性能开关（启动调优、通知窗口回收、历史分页窗口），由宿主适配层读取执行。",
         });
         try catalog.entries.append(allocator, .{
             .name = "i18n", .version = "1.0.0", .scope = .ui,

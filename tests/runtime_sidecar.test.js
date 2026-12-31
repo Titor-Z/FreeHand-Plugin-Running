@@ -66,7 +66,7 @@ test("sidecar 健康检查与能力目录握手", async () => {
     const body = await response.json();
     expect(body.ok).toBe(true);
     expect(body.result.catalog_version).toBe("fh-cap:1");
-    expect(body.result.capabilities.length).toBe(16);
+    expect(body.result.capabilities.length).toBe(18);
 
     const listed = await fetch(`${ctx.url}/rpc`, {
       method: "POST",
