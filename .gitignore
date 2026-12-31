@@ -1,0 +1,7 @@
+# 内部决策参考, 不上传 GitHub
+AGENTS.md
+docs/Taolun.md
+
+# Zig 构建产物
+.zig-cache/
+zig-out/
