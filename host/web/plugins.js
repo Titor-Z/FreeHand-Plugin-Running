@@ -805,7 +805,12 @@ function permissionDialog(request) {
       try { renderHookState.hook?.drawerClosed?.(); } catch { /* 钩子异常不影响关闭 */ }
     },
     handleStateChange: (change) => {
-      if (!change?.namespace || change.namespace === "performance.settings") void refreshRenderHooks();
+      if (change?.namespace && change.namespace !== "performance.settings") return;
+      // 开关变更后必须销毁并按最新快照重建渲染 Hook（同一插件版本 key 相同，不能直接跳过）。
+      renderHookState.hook?.dispose?.();
+      renderHookState.hook = null;
+      renderHookState.recordKey = "";
+      void refreshRenderHooks();
     },
   };
 
