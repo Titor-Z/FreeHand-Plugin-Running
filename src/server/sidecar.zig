@@ -95,21 +95,31 @@ pub const Sidecar = struct {
         defer server.deinit(self.io);
         std.debug.print("{{\"event\":\"listening\",\"address\":\"127.0.0.1:{d}\"}}\n", .{self.port});
 
-        while (true) {
-            // 每 20 秒唤醒一次，为峰谷/日历规则到点重发布生效价。
-            var descriptors = [_]std.posix.pollfd{.{
-                .fd = server.socket.handle,
-                .events = std.posix.POLL.IN,
-                .revents = 0,
-            }};
-            const ready = std.posix.poll(&descriptors, 20_000) catch 0;
-            if (ready == 0) {
+        if (builtin.os.tag == .windows) {
+            // Windows 没有 POSIX poll：阻塞 accept，每次请求后按当前时刻刷新发布（时钟边界由请求或下一次启动触发）。
+            while (true) {
+                const stream = server.accept(self.io) catch continue;
+                self.serveConnection(stream) catch {};
+                stream.close(self.io);
                 self.manager.republishPricing();
-                continue;
             }
-            const stream = server.accept(self.io) catch continue;
-            self.serveConnection(stream) catch {};
-            stream.close(self.io);
+        } else {
+            while (true) {
+                // 每 20 秒唤醒一次，为峰谷/日历规则到点重发布生效价。
+                var descriptors = [_]std.posix.pollfd{.{
+                    .fd = server.socket.handle,
+                    .events = std.posix.POLL.IN,
+                    .revents = 0,
+                }};
+                const ready = std.posix.poll(&descriptors, 20_000) catch 0;
+                if (ready == 0) {
+                    self.manager.republishPricing();
+                    continue;
+                }
+                const stream = server.accept(self.io) catch continue;
+                self.serveConnection(stream) catch {};
+                stream.close(self.io);
+            }
         }
     }
 
