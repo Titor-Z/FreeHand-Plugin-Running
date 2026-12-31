@@ -7,6 +7,8 @@ const local_source = @import("local_source.zig");
 const manifest_mod = @import("manifest.zig");
 const version_mod = @import("version.zig");
 const state_mod = @import("state.zig");
+const builtin = @import("builtin");
+const test_tmp = if (builtin.os.tag == .macos) "/private/tmp" else "/tmp";
 const PermissionMode = state_mod.PermissionMode;
 
 const CapabilityCatalog = catalog_mod.CapabilityCatalog;
@@ -599,7 +601,7 @@ fn writePackage(
 }
 
 test "生命周期：安装、启用、停用、卸载与 effect 逆序" {
-    var env = try TestEnv.init("/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_life_cycle");
+    var env = try TestEnv.init(test_tmp ++ "/fh_life_cycle");
     defer env.deinit();
     TestHook.fail_on_version = null;
     TestHook.activations = 0;
@@ -638,7 +640,7 @@ test "生命周期：安装、启用、停用、卸载与 effect 逆序" {
 }
 
 test "生命周期：权限不足不阻止启用，仅限制行为" {
-    var env = try TestEnv.init("/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_life_consent");
+    var env = try TestEnv.init(test_tmp ++ "/fh_life_consent");
     defer env.deinit();
     TestHook.fail_on_version = null;
 
@@ -669,7 +671,7 @@ test "生命周期：权限不足不阻止启用，仅限制行为" {
 }
 
 test "生命周期：不兼容能力与预留模型面能力在安装时拒绝" {
-    var env = try TestEnv.init("/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_life_incompat");
+    var env = try TestEnv.init(test_tmp ++ "/fh_life_incompat");
     defer env.deinit();
 
     const pkg = try writePackage(env.allocator, env.io, env.root, "pkg-bad",
@@ -684,7 +686,7 @@ test "生命周期：不兼容能力与预留模型面能力在安装时拒绝" 
 }
 
 test "生命周期：更新激活失败自动回滚上一版本并恢复启用态" {
-    var env = try TestEnv.init("/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_life_update");
+    var env = try TestEnv.init(test_tmp ++ "/fh_life_update");
     defer env.deinit();
     TestHook.fail_on_version = "2.0.0";
     defer TestHook.fail_on_version = null;
@@ -723,7 +725,7 @@ test "生命周期：更新激活失败自动回滚上一版本并恢复启用�
 }
 
 test "生命周期：安装目录被篡改后拒绝激活并进入 error" {
-    var env = try TestEnv.init("/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_life_integrity");
+    var env = try TestEnv.init(test_tmp ++ "/fh_life_integrity");
     defer env.deinit();
     TestHook.fail_on_version = null;
 
@@ -747,7 +749,7 @@ test "生命周期：安装目录被篡改后拒绝激活并进入 error" {
 }
 
 test "不变量：默认能力插件启停不改变会话模型面文件" {
-    var env = try TestEnv.init("/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_life_invariant");
+    var env = try TestEnv.init(test_tmp ++ "/fh_life_invariant");
     defer env.deinit();
     TestHook.fail_on_version = null;
 
@@ -791,7 +793,7 @@ test "不变量：默认能力插件启停不改变会话模型面文件" {
 }
 
 test "生命周期：价格桥梁权限切换限制行为、重启保持、停用恢复原值" {
-    var env = try TestEnv.init("/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_life_pricing");
+    var env = try TestEnv.init(test_tmp ++ "/fh_life_pricing");
     defer env.deinit();
     TestHook.fail_on_version = null;
 

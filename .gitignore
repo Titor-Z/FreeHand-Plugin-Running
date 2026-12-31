@@ -4,3 +4,6 @@ AGENTS.md
 # Zig 构建产物
 .zig-cache/
 zig-out/
+
+# Zig 测试临时目录
+.zig-test/

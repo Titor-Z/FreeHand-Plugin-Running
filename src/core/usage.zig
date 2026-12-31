@@ -2,6 +2,8 @@
 // 在服务端完成全部聚合与费用构成计算，前端只负责渲染返回的紧凑 JSON；日志读取与缓存由索引负责。
 const std = @import("std");
 const pricing = @import("pricing.zig");
+const builtin = @import("builtin");
+const test_tmp = if (builtin.os.tag == .macos) "/private/tmp" else "/tmp";
 const sessions = @import("sessions.zig");
 
 /// 周期：今天（24 小时桶）、最近 7 天、本月、本年。
@@ -636,7 +638,7 @@ fn writeBucketFields(jw: *std.json.Stringify, bucket: Bucket) !void {
 test "用量服务：小时/天分桶、费用构成、模型聚合与 meta 回退" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;
-    const root = "/private/tmp/fh_usage_service_test";
+    const root = test_tmp ++ "/fh_usage_service_test";
     std.Io.Dir.cwd().deleteTree(io, root) catch {};
     defer std.Io.Dir.cwd().deleteTree(io, root) catch {};
 
@@ -766,7 +768,7 @@ fn queryWithFreshIndex(allocator: std.mem.Allocator, io: std.Io, home: []const u
 test "用量服务：事件币种与分项决定默认展示，发布文件显式货币优先" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;
-    const root = "/private/tmp/fh_usage_currency_test";
+    const root = test_tmp ++ "/fh_usage_currency_test";
     std.Io.Dir.cwd().deleteTree(io, root) catch {};
     defer std.Io.Dir.cwd().deleteTree(io, root) catch {};
 

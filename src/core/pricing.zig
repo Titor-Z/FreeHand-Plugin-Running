@@ -1,4 +1,6 @@
 const std = @import("std");
+const builtin = @import("builtin");
+const test_tmp = if (builtin.os.tag == .macos) "/private/tmp" else "/tmp";
 const hash = @import("hash.zig");
 
 /// 计价器文档主键长度：16 位十六进制（4B 秒级时间戳 + 2B 随机 + 2B 自增）。
@@ -1880,7 +1882,7 @@ fn freeParams(allocator: std.mem.Allocator, map: *std.json.ObjectMap) void {
 
 test "计价器：五集合 CRUD、引用保护、解析与发布" {
     const allocator = std.testing.allocator;
-    const root = "/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_pricing_test";
+    const root = test_tmp ++ "/fh_pricing_test";
     std.Io.Dir.cwd().deleteTree(std.testing.io, root) catch {};
     defer std.Io.Dir.cwd().deleteTree(std.testing.io, root) catch {};
     const path = root ++ "/price-manager.json";
@@ -1959,7 +1961,7 @@ test "计价器：五集合 CRUD、引用保护、解析与发布" {
 
 test "计价器：后创建的规则覆盖先创建的规则" {
     const allocator = std.testing.allocator;
-    const root = "/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_pricing_order_test";
+    const root = test_tmp ++ "/fh_pricing_order_test";
     std.Io.Dir.cwd().deleteTree(std.testing.io, root) catch {};
     defer std.Io.Dir.cwd().deleteTree(std.testing.io, root) catch {};
     const path = root ++ "/price-manager.json";
@@ -2021,7 +2023,7 @@ test "计价器：后创建的规则覆盖先创建的规则" {
 
 test "计价器：日历与规则时间条件解析（星期、时段、时区、排除日历、有效期）" {
     const allocator = std.testing.allocator;
-    const root = "/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_pricing_cond_test";
+    const root = test_tmp ++ "/fh_pricing_cond_test";
     std.Io.Dir.cwd().deleteTree(std.testing.io, root) catch {};
     defer std.Io.Dir.cwd().deleteTree(std.testing.io, root) catch {};
     const path = root ++ "/price-manager.json";
@@ -2150,7 +2152,7 @@ test "计价器：日历与规则时间条件解析（星期、时段、时区�
 
 test "计价器：计费货币设置持久化、发布与校验" {
     const allocator = std.testing.allocator;
-    const root = "/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_pricing_currency_test";
+    const root = test_tmp ++ "/fh_pricing_currency_test";
     std.Io.Dir.cwd().deleteTree(std.testing.io, root) catch {};
     defer std.Io.Dir.cwd().deleteTree(std.testing.io, root) catch {};
     const path = root ++ "/price-manager.json";

@@ -1,5 +1,7 @@
 const std = @import("std");
 const Manifest = @import("manifest.zig").Manifest;
+const builtin = @import("builtin");
+const test_tmp = if (builtin.os.tag == .macos) "/private/tmp" else "/tmp";
 const hash = @import("hash.zig");
 
 /// 本地目录包来源：首切安装通道，只做清单读取、目录摘要与文件复制。
@@ -62,7 +64,7 @@ test "本地包来源可读取清单、计算摘要并复制目录" {
     defer threaded.deinit();
     const io = threaded.io();
 
-    const base = "/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_source_test";
+    const base = test_tmp ++ "/fh_source_test";
     const src_dir = base ++ "/src";
     const dest_dir = base ++ "/dest";
     defer std.Io.Dir.cwd().deleteTree(io, base) catch {};

@@ -1,3 +1,5 @@
+const builtin = @import("builtin");
+const test_tmp = if (builtin.os.tag == .macos) "/private/tmp" else "/tmp";
 const std = @import("std");
 
 /// 共享状态条目：命名空间、拥有者插件、版本号与 JSON 值。
@@ -220,7 +222,7 @@ fn nowIso(allocator: std.mem.Allocator, io: std.Io) ![]u8 {
 
 test "共享状态：拥有者写、跨插件读、版本冲突与列表" {
     const allocator = std.testing.allocator;
-    const root = "/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_shared_state_test";
+    const root = test_tmp ++ "/fh_shared_state_test";
     std.Io.Dir.cwd().deleteTree(std.testing.io, root) catch {};
     defer std.Io.Dir.cwd().deleteTree(std.testing.io, root) catch {};
 

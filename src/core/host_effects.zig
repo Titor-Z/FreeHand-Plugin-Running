@@ -1,3 +1,5 @@
+const builtin = @import("builtin");
+const test_tmp = if (builtin.os.tag == .macos) "/private/tmp" else "/tmp";
 const std = @import("std");
 
 /// 宿主半声明式效果协议：插件在 `host.effects.json` 中声明要挂载的配置桥梁效果。
@@ -371,7 +373,7 @@ test "声明式价格桥梁：写入全局与会话配置，撤销后按原值�
     var threaded = std.Io.Threaded.init(allocator, .{});
     defer threaded.deinit();
     const io = threaded.io();
-    const root = "/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_host_effects";
+    const root = test_tmp ++ "/fh_host_effects";
     defer std.Io.Dir.cwd().deleteTree(io, root) catch {};
     std.Io.Dir.cwd().deleteTree(io, root) catch {};
 

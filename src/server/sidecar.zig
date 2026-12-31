@@ -6,6 +6,8 @@ const pricing_mod = @import("../core/pricing.zig");
 const usage_mod = @import("../core/usage.zig");
 const sessions_mod = @import("../core/sessions.zig");
 const PricingStore = pricing_mod.PricingStore;
+const builtin = @import("builtin");
+const test_tmp = if (builtin.os.tag == .macos) "/private/tmp" else "/tmp";
 const shared_state = @import("../core/shared_state.zig");
 
 const LifecycleManager = lifecycle_mod.LifecycleManager;
@@ -928,13 +930,13 @@ const SidecarTestEnv = struct {
         const manager = try allocator.create(LifecycleManager);
         manager.* = try LifecycleManager.init(allocator, io, root, "0.2.0");
         const index = try allocator.create(sessions_mod.SessionIndex);
-        index.* = try sessions_mod.SessionIndex.init(allocator, io, "/private/tmp/fh-usage-test-home");
+        index.* = try sessions_mod.SessionIndex.init(allocator, io, test_tmp ++ "/fh-usage-test-home");
         return .{
             .allocator = allocator,
             .threaded = threaded,
             .io = io,
             .manager = manager,
-            .sidecar = .{ .allocator = allocator, .io = io, .manager = manager, .index = index, .usage = usage_mod.UsageService.init(allocator, io, "/private/tmp/fh-usage-test-home", null, index) catch unreachable, .token = "secret-token", .port = 0 },
+            .sidecar = .{ .allocator = allocator, .io = io, .manager = manager, .index = index, .usage = usage_mod.UsageService.init(allocator, io, test_tmp ++ "/fh-usage-test-home", null, index) catch unreachable, .token = "secret-token", .port = 0 },
             .root = root,
         };
     }
@@ -952,7 +954,7 @@ const SidecarTestEnv = struct {
 };
 
 test "sidecar HTTP 入口校验令牌并路由健康检查" {
-    var env = try SidecarTestEnv.init("/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_sidecar_http");
+    var env = try SidecarTestEnv.init(test_tmp ++ "/fh_sidecar_http");
     defer env.deinit();
 
     var health = try env.sidecar.handleHttp("", "/health", null);
@@ -970,7 +972,7 @@ test "sidecar HTTP 入口校验令牌并路由健康检查" {
 }
 
 test "sidecar RPC 覆盖能力目录与本地包完整生命周期" {
-    var env = try SidecarTestEnv.init("/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_sidecar_rpc");
+    var env = try SidecarTestEnv.init(test_tmp ++ "/fh_sidecar_rpc");
     defer env.deinit();
 
     const pkg_dir = try std.fmt.allocPrint(env.allocator, "{s}/pkg", .{env.root});

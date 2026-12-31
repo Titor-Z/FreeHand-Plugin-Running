@@ -2,6 +2,8 @@
 // 后续列表/用量/搜索只读缓存（文件未变时零日志读取，追加时只读新增字节）；缓存按 LRU 与容量上限有界，
 // 并把投影持久化为 checkpoint，重启后未变化的会话也无需重读日志。
 const std = @import("std");
+const builtin = @import("builtin");
+const test_tmp = if (builtin.os.tag == .macos) "/private/tmp" else "/tmp";
 const pricing = @import("pricing.zig");
 
 /// checkpoint 格式版本：事件字段变化（新增币种 / 费用分项）时递增，旧缓存自动失效并全量重解析。
@@ -1065,7 +1067,7 @@ fn clampLimit(value: i64, min: i64, max: i64) usize {
 test "会话投影索引：列表、搜索、增量追加、checkpoint 与有界淘汰" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;
-    const root = "/private/tmp/fh_sessions_index_test";
+    const root = test_tmp ++ "/fh_sessions_index_test";
     std.Io.Dir.cwd().deleteTree(io, root) catch {};
     defer std.Io.Dir.cwd().deleteTree(io, root) catch {};
 

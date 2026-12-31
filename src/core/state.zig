@@ -1,4 +1,6 @@
 const std = @import("std");
+const builtin = @import("builtin");
+const test_tmp = if (builtin.os.tag == .macos) "/private/tmp" else "/tmp";
 const hash = @import("hash.zig");
 
 /// 插件在运行生命周期中的状态。
@@ -396,7 +398,7 @@ test "安装态仓储支持原子读写、重载与乐观锁" {
     var threaded = std.Io.Threaded.init(allocator, .{});
     defer threaded.deinit();
     const io = threaded.io();
-    const root = "/private/var/folders/44/vcyf6zqn5r93mxrm59cc8plh0000gn/T/opencode/fh_state_test";
+    const root = test_tmp ++ "/fh_state_test";
     defer std.Io.Dir.cwd().deleteTree(io, root) catch {};
 
     var store = try StateStore.open(allocator, io, root, "fh-cap:1");
