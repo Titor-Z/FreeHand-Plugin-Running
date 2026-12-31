@@ -102,8 +102,8 @@ TodoIDs[]:
 1. 确认后续按最小 MVP 竖切推进：横向底座（Zig sidecar 核心、本地包生命周期、loopback RPC）已完成并作为基础；之后每个 MVP 只交付一条可演示、可验收的纵切，做完即提交并更新看板。
 2. MVP 拆分确定：MVP1 侧车随 FreeHand 起停；MVP2 能力目录只读展示；MVP3 本地包管理界面；MVP4 价格管理器最小闭环（第一刀先固定单价，验证启用写 `pricing_per_token`、FreeHand 重算费用、停用还原）；MVP5+ 再迁移 v5 峰谷/日历/套餐规则、¥/$ 显示切换、索引源与 `market.search`、npm/Git 来源、`events.subscribe` 与通用 `plugin.call`。
 3. 接入通道确定：界面经 `preload` 窄桥调用主进程，由主进程转发到 sidecar；`server.py` 的 `/api/capabilities` 仅在确需 HTTP 时增加，避免端口与令牌扩散到 Python 服务。
-4. MVP1 实施：新增 `desktop/plugin-sidecar.js` 管理子进程，随机回环端口、一次性令牌、`/health` 与 `capabilities.get` 握手，退出负责清理；`main.js` 在应用就绪时拉起并通过 `plugins-status` IPC 返回只读状态；`preload.js` 暴露 `window.freehand.plugins.status()`；`package.json` 的 `build.files` 纳入新模块。首刀明确不做 UI、`server.py` 路由与打包分发路径。
-5. MVP1 验收：`zig build`、`bun test tests/plugin_sidecar.test.js` 3 项通过（真实 sidecar 握手与停止后进程消失、重复启停、缺失二进制优雅降级）；重新组装 `Freehand.app` 后 Electron smoke 报告 `pluginsBridge: "function"`、`pluginSidecar: {available: true, state: "running", catalogVersion: "fh-cap:1", capabilities: 12}`，退出后无残留 sidecar；`desktop_build_dependencies` 与 45 项 update 测试通过。`npm_audit.py` 因本机无 Node/npm 未执行。
+4. MVP1 实施：新增 `desktop/plugin-running.js` 管理子进程，随机回环端口、一次性令牌、`/health` 与 `capabilities.get` 握手，退出负责清理；`main.js` 在应用就绪时拉起并通过 `plugins-status` IPC 返回只读状态；`preload.js` 暴露 `window.freehand.plugins.status()`；`package.json` 的 `build.files` 纳入新模块。首刀明确不做 UI、`server.py` 路由与打包分发路径。
+5. MVP1 验收：`zig build`、`bun test tests/plugin_sidecar.test.js` 3 项通过（真实 sidecar 握手与停止后进程消失、重复启停、缺失二进制优雅降级）；重新组装 `Freehand.app` 后 Electron smoke 报告 `pluginsBridge: "function"`、`pluginRunning: {available: true, state: "running", catalogVersion: "fh-cap:1", capabilities: 12}`，退出后无残留 sidecar；`desktop_build_dependencies` 与 45 项 update 测试通过。`npm_audit.py` 因本机无 Node/npm 未执行。
 
 ### 知识点提炼
 
@@ -126,7 +126,7 @@ TodoIDs[]:
 
 1. MVP2 实施：主进程新增 `plugins-capabilities` IPC，经 `assertTrusted` 校验后调用 sidecar 的 `capabilities.get`，失败返回 `{ok:false,error}`；令牌与端口不下发渲染层。`preload.js` 在 `window.freehand.plugins` 下新增 `capabilities()`。
 2. 界面：FreeHand 设置窗口新增 Plugins 页（Tools 分组），进入时只读加载能力目录一次，顶部显示 `Catalog <version> · N capabilities`，按 Interface / Configuration / Host / Model 分组列出能力名、绑定点与状态（Default / Needs approval / Not yet available）；sidecar 不可用显示错误与 Try again，不白屏；浏览器模式提示仅在桌面应用可用。`web/i18n.js` 补齐对应中文词条与 Catalog 模式。
-3. 验收：重新组装 `Freehand.app` 后以 `FREEHAND_BIN` 指向源码 CLI 运行 Electron smoke，报告 `pluginsBridge:"function"`、`pluginSidecar.state:"running"`、`pluginsPane:{tab:"plugins",cards:12,lede:"Catalog fh-cap:1 · 12 capabilities"}` 并列出 12 项能力名；退出后无残留 sidecar。`desktop_build_dependencies`、45 项 update 测试与 Zig 18 项单测继续通过。
+3. 验收：重新组装 `Freehand.app` 后以 `FREEHAND_BIN` 指向源码 CLI 运行 Electron smoke，报告 `pluginsBridge:"function"`、`pluginRunning.state:"running"`、`pluginsPane:{tab:"plugins",cards:12,lede:"Catalog fh-cap:1 · 12 capabilities"}` 并列出 12 项能力名；退出后无残留 sidecar。`desktop_build_dependencies`、45 项 update 测试与 Zig 18 项单测继续通过。
 
 ### 知识点提炼
 
@@ -146,7 +146,7 @@ TodoIDs[]:
 ### 纪要
 
 1. MVP3 实施：sidecar 的 `plugin.list`/`plugin.status` 等记录响应读取已安装目录 `manifest.json`，新增 `requires` 与 `consent_required` 字段，界面据此知道启用前需确认哪些能力；授予仍以 `plugin.enable` 传入的 `grants` 为准。
-2. 桥接：主进程新增 `plugins-list`、`plugins-pick-folder`、`plugins-install`、`plugins-enable`、`plugins-disable`、`plugins-uninstall` IPC，统一经 `callPluginSidecar` 转发固定方法并校验参数；`preload.js` 在 `window.freehand.plugins` 下暴露对应方法。插件目录选择使用独立对话框，不写入 FreeHand 的“上次工作文件夹”记忆。
+2. 桥接：主进程新增 `plugins-list`、`plugins-pick-folder`、`plugins-install`、`plugins-enable`、`plugins-disable`、`plugins-uninstall` IPC，统一经 `callPluginRunning` 转发固定方法并校验参数；`preload.js` 在 `window.freehand.plugins` 下暴露对应方法。插件目录选择使用独立对话框，不写入 FreeHand 的“上次工作文件夹”记忆。
 3. 界面：Plugins 页新增 Installed 区块，支持从文件夹安装本地包、启用、停用、卸载（确认对话框）；需确认能力的插件在卡片下方展开能力勾选面板，全部勾选后才能点击 Enable plugin；状态与错误码映射为可读文案，操作后以 sidecar 返回列表重绘。`web/app.css` 与 `web/i18n.js` 同步补齐。
 4. 验收：`zig build test` 18 项通过（新增断言：安装响应含 `requires` 与 `consent_required:["config.bridge.pricing"]`）。以本地 `price-manager` 假包运行 Electron smoke 的界面流程：`installed → consent:true → enabled:active（grants:["ui.drawer","config.bridge.pricing"]）→ disabled:installed → empty:true, remaining:0`，退出后无残留 sidecar。FreeHand `desktop_build_dependencies` 与 45 项 update 测试继续通过。
 
@@ -285,7 +285,7 @@ TodoIDs[]:
 
 1. 用户指出后续需要自行合并 FreeHand 官方上游更新，要求把对官方源码的修改降到最小、无侵入式。现状体检：`../FreeHand` 12 个官方文件被改、+1188/-26 行、49 个 hunk，其中 `web/app.js`（+608，13 hunk）与 `desktop/main.js`（+297，9 hunk）冲突风险最高。
 2. 用户同意执行「三层隔离 + 薄钩子」重构：官方文件只保留带 `[freehand-plugins hook]` 哨兵的单行钩子；新增文件承载全部插件代码。实施：`desktop/main.js` 的 sidecar/IPC/权限流转/冒烟扩展拆入新文件 `desktop/plugin-host.js`，`desktop/preload.js` 窄桥拆入 `desktop/plugin-preload.js`；`web/app.js` 的 Plugins/Permissions 页、插件详情（含计费货币）、动态插件分组、`PluginSettingsHost`、`ViewModel`/`PluginStateClient`、权限询问框拆入 `web/plugins.js`，样式拆入 `web/plugins.css`，中文词条拆入 `web/plugins-i18n.js`（`i18n.js` 仅一行合并钩子），`index.html` 三行引入；`runtime/agent.py`、`ui.py`、`session.py`、`export.py`、`server.py` 中的计价桥逻辑集中到新文件 `src/freehand/pricing_bridge.py`（`external_pricing`、`published_currency`、插件 `ui/` 静态资源与票据）。
-3. 结果：对官方文件的改动收敛为 13 个文件 +257/-18（其中 182 行为新增的 `plugin-sidecar.js`），每个文件 1–8 个 hunk，全部带哨兵；新增 7 个独立文件。`FreeHand` 本地分支 `local/plugins`（`main` 保持上游）；新增 `docs/UPSTREAM.md`、`scripts/check_hooks.py`、`scripts/sync_upstream.sh`（fetch → 概览 → rebase → 钩子检查 → 回归）。
+3. 结果：对官方文件的改动收敛为 13 个文件 +257/-18（其中 182 行为新增的 `plugin-running.js`），每个文件 1–8 个 hunk，全部带哨兵；新增 7 个独立文件。`FreeHand` 本地分支 `local/plugins`（`main` 保持上游）；新增 `docs/UPSTREAM.md`、`scripts/check_hooks.py`、`scripts/sync_upstream.sh`（fetch → 概览 → rebase → 钩子检查 → 回归）。
 4. 用户更正：计价器数据桥位置应为 `~/.FreeHand/pricing.json`（原为 `~/FreeHand/pricing.json`）。已修改 sidecar 默认发布根（`src/main.zig`）、`pricing_bridge.py` 读取路径与全部文档，并把现有发布文件迁移到新路径。
 5. 验证：`check_hooks.py` 通过（10 个官方文件、7 个新增文件、22 处哨兵）；无头 Chromium 冒烟确认 Plugins 页、插件详情计费货币下拉（CNY）、Permissions 表（3 行）、动态插件页签（模型/价格表/日历/规则/方案）与模型卡片（此刻 ¥2 入 / ¥8 出）均正常；`pricing_bridge` 货币符号脚本检查通过；`py_compile` 全部通过。
 

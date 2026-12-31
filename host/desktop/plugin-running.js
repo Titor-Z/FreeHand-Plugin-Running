@@ -11,9 +11,9 @@ const POLL_INTERVAL_MS = 100;
 
 // 解析 sidecar 可执行文件：环境变量优先，其次开发态同级仓库与打包资源目录。
 function resolveBinary(env, resourcesPath) {
-  const name = process.platform === "win32" ? "freehand-plugin-sidecar.exe" : "freehand-plugin-sidecar";
+  const name = process.platform === "win32" ? "freehand-plugin-running.exe" : "freehand-plugin-running";
   const candidates = [
-    env.FREEHAND_PLUGIN_SIDECAR,
+    env.FREEHAND_PLUGIN_RUNNING,
     path.join(__dirname, "..", "..", "FreeHand-Plugin-Running", "zig-out", "bin", name),
     resourcesPath ? path.join(resourcesPath, "freehand", name) : null,
   ].filter(Boolean);
@@ -41,7 +41,7 @@ function delay(ms) {
 }
 
 // sidecar 子进程控制器：启动后保持运行，退出时清理，失败不阻塞主应用。
-class PluginSidecar {
+class PluginRunning {
   // home 为 FreeHand 数据目录，version 为宿主版本，binary 可覆盖默认路径。
   constructor({ home, version, binary = null, env = process.env, resourcesPath = process.resourcesPath } = {}) {
     this.home = home;
@@ -179,4 +179,4 @@ class PluginSidecar {
   }
 }
 
-module.exports = { PluginSidecar };
+module.exports = { PluginRunning };

@@ -4,7 +4,7 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { PluginSidecar } = require("./plugin-sidecar");
+const { PluginRunning } = require("./plugin-running");
 
 function install({ app, ipcMain, dialog, currentWindow, trusted, assertTrusted }) {
   // 渲染层插件窄桥：沙箱 preload 不能 require 本地文件，改由主进程通过 session.setPreloads 附加注册。
@@ -14,7 +14,7 @@ function install({ app, ipcMain, dialog, currentWindow, trusted, assertTrusted }
     const existing = session.defaultSession.getPreloads();
     if (!existing.includes(preloadFile)) session.defaultSession.setPreloads([...existing, preloadFile]);
   });
-  let pluginSidecar = null;                             // 插件 sidecar，随应用启动并随退出清理
+  let pluginRunning = null;                             // 插件 sidecar，随应用启动并随退出清理
   let stateWatchTimer = null;
   let stateEventSeq = 0;
   const pendingPermissionRequests = new Map();
@@ -22,14 +22,14 @@ function install({ app, ipcMain, dialog, currentWindow, trusted, assertTrusted }
 // 插件 sidecar 状态：渲染层只读，不暴露端口与令牌。
 ipcMain.handle("plugins-status", (event) => {
   assertTrusted(event);
-  return pluginSidecar ? pluginSidecar.status() : { available: false, state: "stopped" };
+  return pluginRunning ? pluginRunning.status() : { available: false, state: "stopped" };
 });
 // 插件窄桥统一入口：只转发固定方法，令牌与端口不下发到渲染层。
-async function callPluginSidecar(method, params = {}) {
-  const state = pluginSidecar ? pluginSidecar.status() : { available: false, error: "Plugin runtime is not started." };
+async function callPluginRunning(method, params = {}) {
+  const state = pluginRunning ? pluginRunning.status() : { available: false, error: "Plugin runtime is not started." };
   if (!state.available) return { ok: false, error: state.error || "Plugin runtime is not available." };
   try {
-    return { ok: true, result: await pluginSidecar.call(method, params) };
+    return { ok: true, result: await pluginRunning.call(method, params) };
   } catch (error) {
     return { ok: false, error: error.message };
   }
@@ -58,17 +58,17 @@ ipcMain.on("plugins-permission-response", (event, message) => {
 });
 // 执行插件调用；遇到权限询问时先弹框，再按结果拒绝、总是允许（写回权限）或仅本次允许后重试。
 async function runPluginCall(id, method, params) {
-  const reply = await callPluginSidecar("plugin.call", { id, method, params });
+  const reply = await callPluginRunning("plugin.call", { id, method, params });
   const request = reply.ok ? reply.result?.permissionRequest : null;
   if (!request) return reply;
   const decision = await requestRendererPermission(request);
   if (decision === "deny") return { ok: false, error: "PermissionDenied" };
   if (decision === "always") {
-    const granted = await callPluginSidecar("plugin.setPermission", { id, capability: request.capability, mode: "allow" });
+    const granted = await callPluginRunning("plugin.setPermission", { id, capability: request.capability, mode: "allow" });
     if (!granted.ok) return granted;
   }
   const retryParams = decision === "once" ? { ...params, approval: "once" } : params;
-  return callPluginSidecar("plugin.call", { id, method, params: retryParams });
+  return callPluginRunning("plugin.call", { id, method, params: retryParams });
 }
 // 共享状态：sidecar 内存事件日志由主进程轮询，变更经 IPC 推给渲染层的 PluginStateClient（渲染层无轮询）。
 
@@ -77,9 +77,9 @@ function startPluginStateWatch() {
   if (stateWatchTimer) return;
   stateWatchTimer = setInterval(async () => {
     const target = currentWindow();
-    if (!pluginSidecar || !target || target.isDestroyed()) return;
+    if (!pluginRunning || !target || target.isDestroyed()) return;
     try {
-      const payload = await pluginSidecar.call("state.events", { since: stateEventSeq });
+      const payload = await pluginRunning.call("state.events", { since: stateEventSeq });
       const seq = Number(payload?.seq ?? 0);
       const events = Array.isArray(payload?.events) ? payload.events : [];
       if (seq > stateEventSeq) stateEventSeq = seq;
@@ -93,13 +93,13 @@ ipcMain.handle("plugins-state-get", async (event, request) => {
   const id = typeof request?.id === "string" ? request.id : "";
   const namespace = typeof request?.namespace === "string" ? request.namespace : "";
   if (!id || !namespace) return { ok: false, error: "InvalidRequest" };
-  return callPluginSidecar("state.get", { plugin_id: id, namespace });
+  return callPluginRunning("state.get", { plugin_id: id, namespace });
 });
 ipcMain.handle("plugins-state-list", async (event, request) => {
   assertTrusted(event);
   const id = typeof request?.id === "string" ? request.id : "";
   if (!id) return { ok: false, error: "InvalidRequest" };
-  return callPluginSidecar("state.list", { plugin_id: id });
+  return callPluginRunning("state.list", { plugin_id: id });
 });
 ipcMain.handle("plugins-state-set", async (event, request) => {
   assertTrusted(event);
@@ -108,26 +108,26 @@ ipcMain.handle("plugins-state-set", async (event, request) => {
   if (!id || !namespace) return { ok: false, error: "InvalidRequest" };
   const params = { plugin_id: id, namespace, value: request?.value ?? null };
   if (Number.isInteger(request?.expectedRevision)) params.expectedRevision = request.expectedRevision;
-  const reply = await callPluginSidecar("state.set", params);
+  const reply = await callPluginRunning("state.set", params);
   const prompt = reply.ok ? reply.result?.permissionRequest : null;
   if (!prompt) return reply;
   const decision = await requestRendererPermission(prompt);
   if (decision === "deny") return { ok: false, error: "PermissionDenied" };
   if (decision === "always") {
-    const granted = await callPluginSidecar("plugin.setPermission", { id, capability: prompt.capability, mode: "allow" });
+    const granted = await callPluginRunning("plugin.setPermission", { id, capability: prompt.capability, mode: "allow" });
     if (!granted.ok) return granted;
   }
-  return callPluginSidecar("state.set", decision === "once" ? { ...params, approval: "once" } : params);
+  return callPluginRunning("state.set", decision === "once" ? { ...params, approval: "once" } : params);
 });
 // 只读能力目录。
 ipcMain.handle("plugins-capabilities", async (event) => {
   assertTrusted(event);
-  const reply = await callPluginSidecar("capabilities.get");
+  const reply = await callPluginRunning("capabilities.get");
   return reply.ok ? { ok: true, ...reply.result } : reply;
 });
 ipcMain.handle("plugins-list", async (event) => {
   assertTrusted(event);
-  return callPluginSidecar("plugin.list");
+  return callPluginRunning("plugin.list");
 });
 // 安装包目录选择：不写入工作目录记忆，避免影响新会话的默认文件夹。
 ipcMain.handle("plugins-pick-folder", async (event) => {
@@ -142,14 +142,14 @@ ipcMain.handle("plugins-install", async (event, sourceDir) => {
   if (typeof sourceDir !== "string" || !sourceDir || sourceDir.includes("\0")) {
     return { ok: false, error: "InvalidSource" };
   }
-  return callPluginSidecar("plugin.install", { source_dir: sourceDir });
+  return callPluginRunning("plugin.install", { source_dir: sourceDir });
 });
 ipcMain.handle("plugins-enable", async (event, request) => {
   assertTrusted(event);
   const id = typeof request?.id === "string" ? request.id : "";
   const grants = Array.isArray(request?.grants) ? request.grants.filter((item) => typeof item === "string") : [];
   if (!id) return { ok: false, error: "InvalidRequest" };
-  return callPluginSidecar("plugin.enable", { id, grants });
+  return callPluginRunning("plugin.enable", { id, grants });
 });
 // 单个权限模式：allow 总是允许、ask 使用时提示、deny 关闭；只影响行为，不改变启用状态。
 ipcMain.handle("plugins-set-permission", async (event, request) => {
@@ -158,7 +158,7 @@ ipcMain.handle("plugins-set-permission", async (event, request) => {
   const capability = typeof request?.capability === "string" ? request.capability : "";
   const mode = ["allow", "ask", "deny"].includes(request?.mode) ? request.mode : "";
   if (!id || !capability || !mode) return { ok: false, error: "InvalidRequest" };
-  return callPluginSidecar("plugin.setPermission", { id, capability, mode });
+  return callPluginRunning("plugin.setPermission", { id, capability, mode });
 });
 // 插件作用域 RPC：当前承载计价器（pricing.*）的数据读写与连接列表。
 ipcMain.handle("plugins-call", async (event, request) => {
@@ -172,41 +172,41 @@ ipcMain.handle("plugins-call", async (event, request) => {
 ipcMain.handle("plugins-disable", async (event, id) => {
   assertTrusted(event);
   if (typeof id !== "string" || !id) return { ok: false, error: "InvalidRequest" };
-  return callPluginSidecar("plugin.disable", { id });
+  return callPluginRunning("plugin.disable", { id });
 });
 // 重新加载插件（热替换）：从插件源目录重新复制、原子切换并重载已激活插件。
 ipcMain.handle("plugins-reload", async (event, id) => {
   assertTrusted(event);
   const params = typeof id === "string" && id ? { id } : {};
-  return callPluginSidecar("plugin.reload", params);
+  return callPluginRunning("plugin.reload", params);
 });
 ipcMain.handle("plugins-uninstall", async (event, id) => {
   assertTrusted(event);
   if (typeof id !== "string" || !id) return { ok: false, error: "InvalidRequest" };
-  return callPluginSidecar("plugin.uninstall", { id });
+  return callPluginRunning("plugin.uninstall", { id });
 });
 
   // 插件的只读状态与能力目录（见上方 ipcMain 处理）；启动 sidecar 并开始轮询共享状态事件。
   function start() {
-    pluginSidecar = new PluginSidecar({
+    pluginRunning = new PluginRunning({
       home: process.env.FREEHAND_HOME || path.join(os.homedir(), ".freehand"),
       version: app.getVersion(),
     });
-    void pluginSidecar.start();
+    void pluginRunning.start();
     startPluginStateWatch();
   }
 
   // 应用退出前停止事件轮询并请求 sidecar 退出；killNow 是同步兜底。
   function shutdown() {
     if (stateWatchTimer) { clearInterval(stateWatchTimer); stateWatchTimer = null; }
-    if (pluginSidecar) void pluginSidecar.stop();
+    if (pluginRunning) void pluginRunning.stop();
   }
-  function killNow() { if (pluginSidecar) pluginSidecar.killNow(); }
+  function killNow() { if (pluginRunning) pluginRunning.killNow(); }
 
   // 冒烟报告扩展：插件窄桥可用性、能力目录页摘要、可选的真实插件安装/权限/计价/发布/卸载闭环。
   async function augmentSmoke(win, report) {
     report.pluginsBridge = await win.webContents.executeJavaScript("typeof window.freehand?.plugins?.status");
-    report.pluginSidecar = await win.webContents.executeJavaScript("window.freehand?.plugins?.status?.() || null");
+    report.pluginRunning = await win.webContents.executeJavaScript("window.freehand?.plugins?.status?.() || null");
         // 插件能力目录页：只读加载 sidecar 发布的目录后关闭设置窗口。
         report.pluginsPane = await win.webContents.executeJavaScript(
           "(async () => { void openSettings('plugins'); const wait = (ms) => new Promise(r => setTimeout(r, ms)); " +

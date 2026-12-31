@@ -6,7 +6,7 @@ FreeHand 插件运行时：Zig sidecar 负责插件生命周期（安装态唯�
 
 ```sh
 zig build test      # Zig 单测
-zig build           # 生成 zig-out/bin/freehand-plugin-sidecar
+zig build           # 生成 zig-out/bin/freehand-plugin-running
 bun test            # sidecar 冒烟（健康检查 / 令牌鉴权 / 能力目录）
 python3 scripts/verify.py   # 一键验证
 ```
@@ -14,7 +14,7 @@ python3 scripts/verify.py   # 一键验证
 ## 运行
 
 ```sh
-./zig-out/bin/freehand-plugin-sidecar \
+./zig-out/bin/freehand-plugin-running \
   --home ~/.freehand --port 48231 --token <不少于 8 位> --freehand-version 0.2.0
 ```
 

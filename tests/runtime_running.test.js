@@ -6,7 +6,7 @@ const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 
-const binary = path.join(__dirname, "..", "zig-out", "bin", "freehand-plugin-sidecar");
+const binary = path.join(__dirname, "..", "zig-out", "bin", "freehand-plugin-running");
 const TOKEN = "runtime-smoke-token";
 
 /// 获取本机空闲端口，避免测试间端口冲突。

@@ -14,7 +14,7 @@ pub fn main(init: std.process.Init) !void {
     const allocator = init.gpa;
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     const options = parseOptions(args, init.environ_map) catch |err| {
-        std.debug.print("freehand-plugin-sidecar: {s}\n", .{@errorName(err)});
+        std.debug.print("freehand-plugin-running: {s}\n", .{@errorName(err)});
         std.process.exit(2);
     };
 

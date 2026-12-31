@@ -14,7 +14,7 @@ pub fn build(b: *std.Build) void {
 
     // sidecar 可执行文件：由 Electron 主进程按需拉起。
     const exe = b.addExecutable(.{
-        .name = "freehand-plugin-sidecar",
+        .name = "freehand-plugin-running",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/main.zig"),
             .target = target,
