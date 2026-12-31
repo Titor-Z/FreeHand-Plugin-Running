@@ -1,0 +1,169 @@
+/* FreeHand-Custom 插件界面样式（本地增量）：由 index.html 的 [freehand-plugins hook] 引入，不改官方 app.css。 */
+/* 设置页里的动作行（如 Plugins 顶部按钮、插件详情卸载）与下方卡片留出间距。 */
+dialog.settings .pane > .settings-actions { margin-bottom: 12px; }
+
+/* Plugins settings: capability approval expands under the plugin card. */
+.plugin-consent { padding: 12px 0 6px; border-bottom: 1px solid var(--hair); }
+.plugin-consent > b { display: block; font-weight: 500; margin-bottom: 6px; }
+.plugin-consent label { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; cursor: pointer; }
+.plugin-consent label span { display: block; min-width: 0; }
+.plugin-consent label b { display: block; font: 500 var(--text-s)/1.5 var(--mono); }
+.plugin-consent label small { display: block; color: var(--muted); font: var(--text-s)/1.5 var(--mono);
+  overflow-wrap: anywhere; }
+.plugin-consent input { margin: 3px 0 0; accent-color: var(--ink); }
+.plugin-consent .settings-actions { margin-top: 6px; }
+
+/* Plugin marketplace & permissions: clickable plugin rows, permission table with capsule switches. */
+.plugin-row { cursor: pointer; }
+.plugin-row:hover { background: color-mix(in srgb, var(--set-card) 92%, var(--ink)); }
+.perm-table { width: 100%; border-collapse: collapse; font-size: var(--text-s); }
+.perm-table th { text-align: left; font-weight: 500; color: var(--muted); padding: 8px 8px 8px 0;
+  border-bottom: 1px solid var(--hair); }
+.perm-table td { vertical-align: top; padding: 10px 8px 10px 0; border-bottom: 1px solid var(--hair); line-height: 1.45; }
+.perm-table td b { display: block; font-weight: 500; font-size: var(--text-m); color: var(--ink); }
+.perm-table tr.off td { color: var(--muted); }
+.perm-table tr.off td b { color: var(--muted); }
+.perm-table td small { display: block; color: var(--faint); margin-top: 2px; }
+.perm-table td:first-child { min-width: 128px; }
+.perm-table td:nth-child(2) { min-width: 200px; }
+.perm-table .switch-cell { text-align: right; padding-right: 0; }
+.linklike { border: 0; background: none; color: var(--ink); padding: 0; font: inherit; text-decoration: underline;
+  text-underline-offset: 2px; cursor: pointer; text-align: left; display: block; }
+dialog.settings .linklike:hover { color: var(--muted); }
+.switch:disabled { opacity: .45; cursor: default; }
+
+/* 计价器设置页：分栏胶囊、内联表单、条件编辑控件与生效价状态。 */
+dialog.settings .pricer-tabs { display: inline-flex; margin: 4px 0 16px; }
+dialog.settings .pricer-form { display: flex; flex-direction: column; margin: 10px 0 16px; padding: 2px 18px 12px;
+  border: 1px solid var(--set-line); border-radius: var(--radius-xl); background: var(--set-card); }
+
+/* 表单行：自身用细分隔线竖排，去掉设置页列表卡片的组合圆角与底色。 */
+dialog.settings .pricer-form > .wb-field,
+dialog.settings .pricer-form > .pricer-stack { display: flex; width: 100%; min-height: 0; margin: 0; padding: 12px 0;
+  gap: 20px; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: none; }
+dialog.settings .pricer-form > .wb-field { flex-direction: row; align-items: center; justify-content: space-between; }
+dialog.settings .pricer-form > .pricer-stack { flex-direction: column; align-items: stretch; gap: 8px; }
+dialog.settings .pricer-form > .wb-field:has(> span > small),
+dialog.settings .pricer-form > .pricer-stack:has(> span > small) { padding-block: 14px; }
+dialog.settings .pricer-form > :is(.wb-field, .pricer-stack):last-of-type { border-bottom: 0; }
+dialog.settings .pricer-form .wb-field > span { flex: 1 1 160px; min-width: 0; font-size: var(--text-l); font-weight: 500; }
+dialog.settings .pricer-form .wb-field > span small { display: block; margin-top: 3px; font-size: var(--text-m);
+  line-height: 1.5; font-weight: 400; color: var(--muted); }
+
+/* 条件编辑区：标题 + 说明 + 控件纵向排列，右侧不留空。 */
+dialog.settings .pricer-stack > span { font-size: var(--text-l); font-weight: 500; }
+dialog.settings .pricer-stack > span small { display: block; margin-top: 3px; font-size: var(--text-m);
+  line-height: 1.5; font-weight: 400; color: var(--muted); }
+dialog.settings .pricer-stack .wb-field { display: flex; align-items: center; justify-content: space-between;
+  width: 100%; min-height: 0; margin: 0; padding: 4px 0; gap: 20px; border: 0; border-radius: 0; background: none; }
+dialog.settings .pricer-stack .wb-field > span { flex: 1; min-width: 0; font-size: var(--text-m); font-weight: 400; color: var(--ink); }
+dialog.settings .pricer-stack .wb-field > span small { display: block; margin-top: 2px; font-size: var(--text-s); color: var(--muted); }
+/* 全局 .wb-field input 会把复选框拉成整行宽；这里恢复为原生尺寸并把勾选色与主题对齐。 */
+dialog.settings .pricer-form .wb-field input[type="checkbox"] { width: auto; flex: none; margin: 0; accent-color: var(--ink); }
+dialog.settings .pricer-stack > .btn { align-self: flex-start; }
+
+/* 表单控件：统一高度、圆角与底色。 */
+dialog.settings .pricer-form :is(input[type="text"], input[type="number"]) { width: 240px; }
+dialog.settings .pricer-form input[type="number"] { width: 132px; }
+dialog.settings .pricer-form :is(input[type="date"], input[type="time"]) { flex: none; width: 148px; height: var(--set-h);
+  padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-m); background: var(--fill);
+  color: var(--ink); font: inherit; font-size: var(--text-m); }
+dialog.settings .pricer-form input[type="time"] { width: 112px; }
+dialog.settings .pricer-select { min-width: 200px; max-width: 52%; height: var(--set-h); padding: 0 30px 0 12px;
+  border: 0; border-radius: var(--radius-m); background-color: var(--fill); color: var(--ink); font-size: var(--text-m); }
+
+/* 日期/时段/日历的追加行与标签列表。 */
+dialog.settings .pricer-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px; }
+dialog.settings .pricer-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%;
+  padding: 3px 3px 3px 10px; border-radius: var(--radius-full); background: var(--fill); font-size: var(--text-s);
+  color: var(--ink); overflow-wrap: anywhere; }
+dialog.settings .pricer-chip-x { border: 0; background: none; padding: 0 5px; color: var(--muted); font: inherit;
+  line-height: 1.2; cursor: pointer; }
+dialog.settings .pricer-chip-x:hover { color: var(--ink); }
+dialog.settings .pricer-adder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+dialog.settings .pricer-adder .btn { height: var(--set-h); padding: 0 14px; }
+dialog.settings .pricer-adder > input[type="text"] { flex: 1 1 160px; width: auto; min-width: 0; }
+
+/* 星期多选与模型检索候选。 */
+dialog.settings .pricer-weekdays { display: inline-flex; flex: none; flex-wrap: wrap; width: fit-content; gap: 2px; }
+dialog.settings .pricer-weekdays button { min-width: 32px; padding: 0 8px; }
+dialog.settings .pricer-suggestions { display: flex; flex-direction: column; gap: 6px; margin: 0 0 6px; }
+dialog.settings .pricer-suggestion { height: auto; min-height: 34px; padding: 6px 12px; justify-content: flex-start;
+  text-align: left; font-size: var(--text-s); font-weight: 400; line-height: 1.4; white-space: normal; }
+
+/* 表单底部动作与校验提示。 */
+dialog.settings .pricer-form > .settings-actions { margin: 12px 0 0; }
+dialog.settings .pricer-error { margin: 0; font-size: var(--text-s); color: var(--amber); }
+
+/* 插件页内容：顶部新建按钮与说明段落之间留出与其他设置页一致的间距。 */
+dialog.settings .pane[data-plugin="price-manager"] > .lede { margin: 2px 0 12px; }
+dialog.settings .pane[data-plugin="price-manager"] > .btn { margin-bottom: 12px; }
+dialog.settings .pane[data-plugin="price-manager"] > .pricer-form { margin-top: 0; }
+dialog.settings .card.off .what b, dialog.settings .card.off .what span { color: var(--muted); }
+
+/* 方案导向：沿用宿主「模型」页的留白与层级——首页方案卡片、其它配置目录（合并列表行）、子页带返回。 */
+dialog.settings .pricer-page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; }
+dialog.settings .pricer-page-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+dialog.settings .pricer-page-title { margin: 0; font-size: var(--text-3xl); line-height: 1.2; font-weight: 600;
+  letter-spacing: -.022em; color: var(--ink); }
+dialog.settings .btn.pricer-head-action { flex: none; height: auto; min-width: 0; padding: 4px 8px; border: none; background: none;
+  color: var(--muted); font-size: var(--text-m); font-weight: 400; }
+dialog.settings .btn.pricer-head-action:hover { color: var(--ink); }
+dialog.settings .btn.pricer-head-action.danger { color: var(--red); }
+dialog.settings .btn.pricer-head-action.danger:hover { color: var(--red); }
+dialog.settings .pane[data-plugin="price-manager"] > .btn.pricer-back { align-self: flex-start; height: auto; min-width: 0;
+  padding: 4px 8px; margin: 0 0 10px -8px; border: none; background: none; color: var(--muted); font-size: var(--text-m); font-weight: 400; }
+dialog.settings .btn.pricer-back:hover { color: var(--ink); }
+dialog.settings .btn.pricer-link { height: auto; min-width: 0; padding: 2px 0; border: none; background: none;
+  color: var(--muted); font-size: var(--text-m); font-weight: 400; }
+dialog.settings .btn.pricer-link:hover { color: var(--ink); }
+dialog.settings .card.pricer-hero { flex-direction: column; align-items: flex-start; gap: 6px; min-height: 0; padding: 20px 24px; }
+dialog.settings .pricer-hero-label { font-size: var(--text-s); color: var(--muted); }
+dialog.settings .pricer-hero-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+dialog.settings .pricer-hero-name { font-size: var(--text-2xl); font-weight: 600; line-height: 1.3; color: var(--ink); }
+dialog.settings .pricer-hero-name.off { color: var(--muted); font-weight: 500; }
+dialog.settings .pricer-hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px;
+  font-size: var(--text-m); line-height: 1.5; color: var(--muted); }
+dialog.settings .pricer-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+dialog.settings .pricer-hero-meta .pricer-link { margin-left: 4px; color: var(--ink); }
+dialog.settings .pricer-section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; }
+dialog.settings .pane[data-plugin="price-manager"] > .pricer-section-head + .card,
+dialog.settings .pane[data-plugin="price-manager"] > .pricer-section-head + .lede { margin-top: 0; }
+dialog.settings .pricer-section-title { font-size: var(--text-xl); font-weight: 600; color: var(--ink); line-height: 1.4; }
+dialog.settings .pricer-tabs { width: fit-content; max-width: 100%; margin: 2px 0 0; flex-wrap: wrap; }
+dialog.settings .pricer-tab-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 16px 0 14px; }
+dialog.settings .pricer-tab-intro > .lede { flex: 1; min-width: 0; margin: 4px 2px 0; font-size: var(--text-m); line-height: 1.55; color: var(--muted); }
+dialog.settings .pricer-tab-intro > .btn { flex: none; }
+dialog.settings .pricer-subhead { margin: 36px 2px 12px; font-size: var(--text-xl); font-weight: 600; color: var(--ink); line-height: 1.4; }
+dialog.settings .pane[data-plugin="price-manager"] > .lede, dialog.settings .pane[data-plugin="price-manager"] > .pricer-page-head + .lede { margin: 10px 2px 20px; font-size: var(--text-l); line-height: 1.55; }
+dialog.settings .pane[data-plugin="price-manager"] > .pricer-section-head + .lede { margin: 2px 2px 14px; }
+dialog.settings .pane[data-plugin="price-manager"] > .pricer-section-head + .card,
+dialog.settings .pane[data-plugin="price-manager"] > .pricer-section-head + .pricer-plans { margin-top: 14px; }
+dialog.settings .pricer-plans { display: flex; flex-direction: column; gap: 16px; margin: 0 0 4px; }
+dialog.settings .card.pricer-open { cursor: pointer; }
+dialog.settings .card.pricer-open:hover { background: color-mix(in srgb, var(--set-card) 92%, var(--ink)); }
+dialog.settings .card.pricer-plan { flex-direction: column; align-items: stretch; gap: 14px; min-height: 0; padding: 20px 24px 22px; }
+dialog.settings .pricer-plan-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+dialog.settings .pricer-plan-name { font-weight: 500; font-size: var(--text-xl); line-height: 1.4; color: var(--ink); }
+dialog.settings .pricer-plan-alias { flex: none; padding: 0 8px; border: 1px solid var(--set-line); border-radius: 999px;
+  font-size: var(--text-s); line-height: 1.7; color: var(--muted); }
+dialog.settings .pricer-plan-meta { display: flex; flex-direction: column; gap: 6px; }
+dialog.settings .pricer-plan-row { display: flex; align-items: baseline; gap: 14px; min-width: 0; font-size: var(--text-m); line-height: 1.6; }
+dialog.settings .pricer-plan-key { flex: none; width: 4.5em; color: var(--faint); }
+dialog.settings .pricer-plan-val { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0;
+  color: var(--muted); overflow-wrap: anywhere; }
+dialog.settings .pricer-now-price { color: var(--ink); font-variant-numeric: tabular-nums; }
+dialog.settings .pricer-now-detail, dialog.settings .pricer-now-none { color: var(--faint); }
+dialog.settings .pricer-chevron { flex: none; margin-left: 12px; color: var(--faint); font-size: var(--text-xl); line-height: 1; }
+dialog.settings .pricer-plan-go { margin-left: auto; margin-right: -6px; }
+dialog.settings .card.empty.pricer-empty { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 12px;
+  min-height: 0; padding: 20px 22px; }
+dialog.settings .card.empty.pricer-empty .pricer-link { color: var(--ink); }
+
+
+/* 性能优化（本地新增）：长会话中屏幕外的消息跳过布局与绘制，降低首屏耗时与渲染内存。
+   FreeHand 上游已有 32 轮/512KB 分页、工具输出折叠与图片懒加载，这里只补浏览器视口外跳过。 */
+#log > * { content-visibility: auto; contain-intrinsic-size: auto 160px; }
+
+/* 性能优化（本地新增）：视口外 Markdown 的纯文本占位样式，进入视口后由 plugin-lazy-markdown.js 替换为完整渲染。 */
+.say.fh-lazy-md { color: var(--muted); white-space: pre-wrap; }

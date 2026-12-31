@@ -26,6 +26,10 @@ RPC：`POST /rpc`，请求头 `x-freehand-token`。能力目录：`capabilities.
 - `engines.freehand`：最低支持的 FreeHand 版本。
 - `engines.catalog`：能力目录版本范围。
 
+## 宿主适配层
+
+`host/` 目录保存插件运行时在 FreeHand 宿主中的适配代码（Electron 主进程、Python 宿主桥、Web 界面适配）。FreeHand 仓库不跟踪这些文件，只保留官方源码中的单行哨兵钩子，并通过 `scripts/sync_host_adapters.sh` 从本仓库同步。详见 `host/README.md`。
+
 ## 文档
 
 - `docs/ARCHITECTURE.md`：架构与生命周期状态机。
