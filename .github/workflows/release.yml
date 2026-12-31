@@ -30,16 +30,30 @@ jobs:
 
   build:
     needs: test
-    runs-on: macos-15
-    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - target: x86_64-macos
-            asset: freehand-plugin-sidecar-macos-x64
-          - target: aarch64-macos
+          - os: macos-15
+            target: aarch64-macos
             asset: freehand-plugin-sidecar-macos-arm64
+          - os: macos-15
+            target: x86_64-macos
+            asset: freehand-plugin-sidecar-macos-x64
+          - os: ubuntu-24.04
+            target: x86_64-linux
+            asset: freehand-plugin-sidecar-linux-x64
+          - os: ubuntu-24.04
+            target: aarch64-linux
+            asset: freehand-plugin-sidecar-linux-arm64
+          - os: windows-latest
+            target: x86_64-windows
+            asset: freehand-plugin-sidecar-windows-x64.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: mlugg/setup-zig@v2
@@ -49,8 +63,12 @@ jobs:
         run: |
           zig build -Dtarget=${{ matrix.target }} -Doptimize=ReleaseSafe
           mkdir -p dist
-          cp zig-out/bin/freehand-plugin-sidecar "dist/${{ matrix.asset }}"
-          chmod +x "dist/${{ matrix.asset }}"
+          if [ -f zig-out/bin/freehand-plugin-sidecar.exe ]; then
+            cp zig-out/bin/freehand-plugin-sidecar.exe "dist/${{ matrix.asset }}"
+          else
+            cp zig-out/bin/freehand-plugin-sidecar "dist/${{ matrix.asset }}"
+            chmod +x "dist/${{ matrix.asset }}"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
