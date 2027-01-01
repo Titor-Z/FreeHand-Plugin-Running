@@ -7,8 +7,23 @@ const os = require("node:os");
 const path = require("node:path");
 
 const binary = path.join(__dirname, "..", "zig-out", "bin", "freehand-plugin-running");
-const pluginDir = path.join(__dirname, "..", "..", "FreeHand-Plugins", "skin-manager");
 const TOKEN = "theme-smoke-token";
+
+/// 在临时目录构造一个最小的皮肤管理器插件包（自包含，不依赖兄弟仓库）：清单 + 协议 + 随包 skill。
+function makePluginFixture(home) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "freehand-skin-plugin-"));
+  fs.mkdirSync(path.join(dir, "host"));
+  fs.mkdirSync(path.join(dir, "skills", "theme"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({
+    id: "skin-manager", title: "皮肤", version: "0.1.0",
+    engines: { freehand: ">=0.2.0", catalog: "^1", running: ">=0.2.0" },
+    requires: { "ui.settings": "^1.0.0", "ui.theme": "^1.0.0", "state.shared.read": "^1.0.0", "state.shared.write": "^1.0.0" },
+    host: { entry: "host/theme.json", protocol: "freehand-theme/1" },
+  }));
+  fs.writeFileSync(path.join(dir, "host", "theme.json"), "{}");
+  fs.writeFileSync(path.join(dir, "skills", "theme", "SKILL.md"), "---\nname: theme\ndescription: 皮肤测试\n---\n内容\n");
+  return dir;
+}
 
 /// 获取本机空闲端口，避免测试间端口冲突。
 function freePort() {
@@ -67,6 +82,7 @@ test("皮肤插件：安装启用、保存激活、当前皮肤与随包 skill �
   const ctx = await startSidecar();
   try {
     expect(ctx.healthy).toBe(true);
+    const pluginDir = makePluginFixture(ctx.home);
     const installed = await rpc(ctx, "plugin.install", { source_dir: pluginDir, grants: ["ui.settings", "ui.theme", "state.shared.read", "state.shared.write"] });
     expect(installed.ok).toBe(true);
     expect(installed.result.host_protocol).toBe("freehand-theme/1");
