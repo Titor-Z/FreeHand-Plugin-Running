@@ -184,6 +184,7 @@ function permissionDialog(request) {
         void refreshPluginTabs?.();
         void refreshRenderHooks();                  // 渲染钩子随插件列表刷新（启用/停用/权限变化立即生效）
         window.FreeHandModelPicker?.refresh?.();   // 模型选框插件随插件列表刷新（启用/停用/权限变化立即生效）
+        window.FreeHandTheme?.refresh?.();         // 皮肤随插件列表刷新（启用/停用/权限变化立即生效）
       };
       // 重新加载插件（热替换）：sidecar 从记录的源目录重新复制并原子切换，已激活插件自动重启，界面模块缓存失效。
       const reloadPlugins = async () => {

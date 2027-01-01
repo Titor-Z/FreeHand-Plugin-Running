@@ -93,6 +93,11 @@ pub const CapabilityCatalog = struct {
             .title = "界面渲染钩子", .description = "在消息渲染、代码高亮、抽屉关闭与页面空闲等时机运行插件提供的界面增强代码。",
         });
         try catalog.entries.append(allocator, .{
+            .name = "ui.theme", .version = "1.0.0", .scope = .ui,
+            .binding = "web/plugin-theme.js:apply", .default_granted = true, .requires_consent = false,
+            .title = "自定义外观皮肤", .description = "定义并启用界面皮肤：覆盖界面配色、圆角与字体，替换 logo、欢迎页与启动页图形。",
+        });
+        try catalog.entries.append(allocator, .{
             .name = "config.namespace", .version = "1.0.0", .scope = .config,
             .binding = "~/.freehand/plugins/<id>/config.json", .default_granted = true, .requires_consent = false,
             .title = "插件配置存储", .description = "保存或读取该插件自己的配置，不访问其他插件的数据。",
@@ -288,6 +293,7 @@ test "能力目录包含 v0 全部能力并可序列化" {
     try std.testing.expectEqualStrings("fh-cap:1", catalog.catalog_version);
     try std.testing.expect(catalog.find("ui.drawer") != null);
     try std.testing.expect(catalog.find("ui.model_picker") != null);
+    try std.testing.expect(catalog.find("ui.theme") != null);
     try std.testing.expect(catalog.find("config.bridge.pricing") != null);
     try std.testing.expectEqual(Scope.model, catalog.find("tool.register").?.scope);
 

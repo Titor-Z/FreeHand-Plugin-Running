@@ -37,6 +37,8 @@ contextBridge.exposeInMainWorld("freehand", {
       respondPermission: (requestId, decision) => ipcRenderer.send("plugins-permission-response", {
         requestId: String(requestId || ""), decision: String(decision || "deny"),
       }),
+      themeSnapshot: () => ipcRenderer.sendSync("plugins-theme-snapshot"),
+      setThemeSnapshot: (snapshot) => ipcRenderer.invoke("plugins-theme-snapshot-set", snapshot),
       reload: (id) => ipcRenderer.invoke("plugins-reload", id ? String(id) : ""),
       uninstall: (id) => ipcRenderer.invoke("plugins-uninstall", String(id || "")),
   },

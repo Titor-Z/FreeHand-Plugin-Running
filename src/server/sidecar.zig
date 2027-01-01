@@ -9,6 +9,7 @@ const PricingStore = pricing_mod.PricingStore;
 const builtin = @import("builtin");
 const test_tmp = if (builtin.os.tag == .macos) "/private/tmp" else "/tmp";
 const shared_state = @import("../core/shared_state.zig");
+const theme_mod = @import("../core/theme.zig");
 
 const LifecycleManager = lifecycle_mod.LifecycleManager;
 const PluginRecord = state_mod.PluginRecord;
@@ -271,6 +272,120 @@ pub const Sidecar = struct {
         return self.recordBody(id);
     }
 
+    /// 皮肤管理器宿主半（freehand-theme/1）：皮肤目录读写、单激活与当前生效皮肤。
+    /// 要求插件已启用、声明 ui.theme 且权限为总是允许；皮肤包是纯数据，不执行脚本。
+    fn themeCall(self: *Sidecar, record: *const PluginRecord, manifest: *const @import("../core/manifest.zig").Manifest, method: []const u8, args: std.json.ObjectMap) ![]u8 {
+        if (!record.enabled) return self.errorBody("PluginDisabled", "plugin is not enabled");
+        if (!manifest.requires.contains("ui.theme")) return self.errorBody("PermissionDenied", "ui.theme");
+        if (self.permissionMode(record, "ui.theme") != .allow) return self.errorBody("PermissionDenied", "ui.theme");
+        const store = theme_mod.ThemeStore.init(self.allocator, self.io, self.manager.home);
+
+        if (std.mem.eql(u8, method, "theme.spec")) {
+            const json = try theme_mod.specJson(self.allocator);
+            defer self.allocator.free(json);
+            return self.okResult(json);
+        }
+        if (std.mem.eql(u8, method, "theme.current")) {
+            const json = try store.currentJson();
+            defer self.allocator.free(json);
+            return self.okResult(json);
+        }
+        if (std.mem.eql(u8, method, "theme.list")) return self.themeListBody(&store);
+        if (std.mem.eql(u8, method, "theme.deactivate")) {
+            store.deactivate() catch |err| return self.errorBody(@errorName(err), @errorName(err));
+            return self.okResult("null");
+        }
+        if (std.mem.eql(u8, method, "theme.activate")) {
+            const id = stringField(args, "id") orelse return self.errorBody("InvalidRequest", "missing id");
+            store.activate(id) catch |err| return self.errorBody(@errorName(err), @errorName(err));
+            return self.okResult("null");
+        }
+        if (std.mem.eql(u8, method, "theme.delete")) {
+            const id = stringField(args, "id") orelse return self.errorBody("InvalidRequest", "missing id");
+            store.remove(id) catch |err| return self.errorBody(@errorName(err), @errorName(err));
+            return self.okResult("null");
+        }
+        if (std.mem.eql(u8, method, "theme.get")) {
+            const id = stringField(args, "id") orelse return self.errorBody("InvalidRequest", "missing id");
+            var doc = store.read(id) catch |err| return self.errorBody(@errorName(err), @errorName(err));
+            defer doc.deinit();
+            const json = try theme_mod.docToJson(self.allocator, &doc);
+            defer self.allocator.free(json);
+            return self.okResult(json);
+        }
+        if (std.mem.eql(u8, method, "theme.save")) {
+            const raw = args.get("theme") orelse return self.errorBody("InvalidRequest", "missing theme");
+            const now = try self.nowIso();
+            defer self.allocator.free(now);
+            var doc = theme_mod.parseDoc(self.allocator, raw, now) catch |err| return self.errorBody(@errorName(err), @errorName(err));
+            defer doc.deinit();
+            store.save(&doc) catch |err| return self.errorBody(@errorName(err), @errorName(err));
+            const json = try theme_mod.docToJson(self.allocator, &doc);
+            defer self.allocator.free(json);
+            return self.okResult(json);
+        }
+        if (std.mem.eql(u8, method, "theme.install")) {
+            const source = stringField(args, "sourceDir") orelse return self.errorBody("InvalidRequest", "missing sourceDir");
+            var doc = store.installDir(source) catch |err| return self.errorBody(@errorName(err), @errorName(err));
+            defer doc.deinit();
+            const json = try theme_mod.docToJson(self.allocator, &doc);
+            defer self.allocator.free(json);
+            return self.okResult(json);
+        }
+        return self.errorBody("UnknownMethod", method);
+    }
+
+    /// 当前毫秒级 ISO 时间，供皮肤保存时写入 updatedAt。
+    fn nowIso(self: *Sidecar) ![]u8 {
+        const millis = std.Io.Timestamp.now(self.io, .real).toMilliseconds();
+        const seconds: u64 = @intCast(@divFloor(millis, 1000));
+        const ms: u64 = @intCast(@mod(millis, 1000));
+        const epoch_seconds = std.time.epoch.EpochSeconds{ .secs = seconds };
+        const year_day = epoch_seconds.getEpochDay().calculateYearDay();
+        const month_day = year_day.calculateMonthDay();
+        const day_seconds = epoch_seconds.getDaySeconds();
+        return std.fmt.allocPrint(self.allocator, "{d:0>4}-{d:0>2}-{d:0>2}T{d:0>2}:{d:0>2}:{d:0>2}.{d:0>3}Z", .{
+            year_day.year,
+            month_day.month.numeric(),
+            month_day.day_index + 1,
+            day_seconds.getHoursIntoDay(),
+            day_seconds.getMinutesIntoHour(),
+            day_seconds.getSecondsIntoMinute(),
+            ms,
+        });
+    }
+
+    /// 皮肤列表响应：当前激活 id 与已安装皮肤摘要数组。
+    fn themeListBody(self: *Sidecar, store: *const theme_mod.ThemeStore) ![]u8 {
+        var items = store.list() catch |err| return self.errorBody(@errorName(err), @errorName(err));
+        defer {
+            for (items.items) |*item| item.deinit();
+            items.deinit(self.allocator);
+        }
+        const active = try store.activeId();
+        defer if (active) |v| self.allocator.free(v);
+        var buffer = std.Io.Writer.Allocating.init(self.allocator);
+        defer buffer.deinit();
+        var jw: std.json.Stringify = .{ .writer = &buffer.writer };
+        try jw.beginObject();
+        try jw.objectField("active");
+        if (active) |id| try jw.write(id) else try jw.write(null);
+        try jw.objectField("themes");
+        try jw.beginArray();
+        for (items.items) |*item| {
+            const json = try theme_mod.summaryToJson(self.allocator, item);
+            defer self.allocator.free(json);
+            const parsed = try std.json.parseFromSlice(std.json.Value, self.allocator, json, .{});
+            defer parsed.deinit();
+            try jw.write(parsed.value);
+        }
+        try jw.endArray();
+        try jw.endObject();
+        const body = try buffer.toOwnedSlice();
+        defer self.allocator.free(body);
+        return self.okResult(body);
+    }
+
     /// 插件作用域 RPC 入口：第一版承载计价器宿主半（freehand-pricing/1）的数据读写与发布。
     fn pluginCall(self: *Sidecar, params: std.json.ObjectMap) ![]u8 {
         const id = stringField(params, "id") orelse return self.errorBody("InvalidRequest", "missing id");
@@ -310,6 +425,7 @@ pub const Sidecar = struct {
             return self.okResult(result);
         }
         const protocol = manifest.host_protocol orelse "";
+        if (std.mem.eql(u8, protocol, "freehand-theme/1")) return self.themeCall(record, &manifest, method, args);
         if (!std.mem.eql(u8, protocol, "freehand-pricing/1")) return self.errorBody("UnknownMethod", method);
         const read_only = std.mem.eql(u8, method, "pricing.state") or std.mem.eql(u8, method, "pricing.connections")
             or std.mem.eql(u8, method, "pricing.access") or std.mem.eql(u8, method, "pricing.resolve")
@@ -820,6 +936,10 @@ pub const Sidecar = struct {
             try jw.write(manifest.ui_panels.items);
             try jw.objectField("has_ui_entry");
             try jw.write(manifest.ui_entry != null);
+            if (manifest.host_protocol) |protocol| {
+                try jw.objectField("host_protocol");
+                try jw.write(protocol);
+            }
             try jw.objectField("requires");
             try jw.beginObject();
             var it = manifest.requires.iterator();

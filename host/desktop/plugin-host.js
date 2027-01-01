@@ -20,6 +20,21 @@ function install({ app, ipcMain, dialog, currentWindow, trusted, assertTrusted }
   const pendingPermissionRequests = new Map();
 
 // 插件 sidecar 状态：渲染层只读，不暴露端口与令牌。
+// 皮肤启动快照：跨端口持久在 userData 下，供渲染层在页面脚本执行前同步读取。
+// 页面 origin 的端口每次启动都变，localStorage 跨启动读不到，因此放主进程持久化。
+const themeSnapshotPath = () => path.join(app.getPath("userData"), "theme-snapshot.json");
+ipcMain.on("plugins-theme-snapshot", (event) => {
+  if (!trusted(event)) { event.returnValue = null; return; }
+  try { event.returnValue = JSON.parse(fs.readFileSync(themeSnapshotPath(), "utf8")); } catch { event.returnValue = null; }
+});
+ipcMain.handle("plugins-theme-snapshot-set", (event, snapshot) => {
+  assertTrusted(event);
+  try {
+    if (snapshot && snapshot.theme && snapshot.assets) fs.writeFileSync(themeSnapshotPath(), JSON.stringify(snapshot));
+    else fs.rmSync(themeSnapshotPath(), { force: true });
+    return { ok: true };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
 ipcMain.handle("plugins-status", (event) => {
   assertTrusted(event);
   return pluginRunning ? pluginRunning.status() : { available: false, state: "stopped" };

@@ -1,1 +1,8 @@
-（尚无发布版本）
+## v0.2.0 (2027-01-01)
+
+- 新增能力 `ui.theme` 与宿主半协议 `freehand-theme/1`；新增 `src/core/theme.zig`：40 个外观变量规格与亮暗默认值、值/路径/资产校验、皮肤存储 `~/.freehand/themes/<id>/theme.json`、单激活标记 `marketplace/theme/active.json`、目录安装（校验后原子改名）、`theme.spec/list/get/save/delete/activate/deactivate/install/current`。
+- 皮肤外观模式 `appearance`（`auto` / `light` / `dark`），缺省 `auto` 且无 `dark` 调色板时推导为 `light`；任一主要资产可加 `Dark` 后缀提供暗色变体（壁纸、欢迎页背景、启动图、标语、输入框挂件等）。
+- 启用带 `skills/` 的插件时，其 skill 同步到 `~/.freehand/skills/<name>/`（写 `.freehand-plugin` 归属标记，停用/卸载按标记移除，不覆盖用户同名 skill）。
+- 插件安装记录附带 `host_protocol`；新增皮肤启动快照 IPC（`plugins-theme-snapshot` 同步读 / `plugins-theme-snapshot-set` 写，持久在 `userData/theme-snapshot.json`）。
+- 宿主 Web 适配层新增 `host/web/plugin-theme.js`（皮肤变量覆盖、背景/挂件层、启动层接管、2.5D 指针视差）。
+- 运行时版本升级为 `0.2.0`。

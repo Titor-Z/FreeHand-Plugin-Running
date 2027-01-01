@@ -1,6 +1,6 @@
 # FreeHand-Plugin-Running
 
-FreeHand 插件运行时：Zig sidecar 负责插件生命周期（安装态唯一写入者）、能力目录（`fh-cap:1`）、共享状态与宿主半协议。运行时版本见 `src/core/version.zig`（当前 `0.1.0`）。
+FreeHand 插件运行时：Zig sidecar 负责插件生命周期（安装态唯一写入者）、能力目录（`fh-cap:1`）、共享状态与宿主半协议。运行时版本见 `src/core/version.zig`（当前 `0.2.0`）。
 
 ## 构建与测试
 
@@ -18,7 +18,9 @@ python3 scripts/verify.py   # 一键验证
   --home ~/.freehand --port 48231 --token <不少于 8 位> --freehand-version 0.2.0
 ```
 
-RPC：`POST /rpc`，请求头 `x-freehand-token`。能力目录：`capabilities.get`；插件生命周期：`plugin.*`；共享状态：`state.*`；插件作用域 RPC：`plugin.call`（`pricing.*`、`usage.query`、`sessions.list/search`）。
+RPC：`POST /rpc`，请求头 `x-freehand-token`。能力目录：`capabilities.get`；插件生命周期：`plugin.*`；共享状态：`state.*`；插件作用域 RPC：`plugin.call`（`pricing.*`、`theme.*`、`usage.query`、`sessions.list/search`）。
+
+皮肤（`freehand-theme/1`）：`src/core/theme.zig` 负责 40 个外观变量的规格与校验、皮肤目录 `~/.freehand/themes/<id>/theme.json` 的读写、单激活标记 `marketplace/theme/active.json` 与 `currentJson`；`plugin.call` 的 `theme.spec/list/get/save/delete/activate/deactivate/install/current` 要求插件启用且 `ui.theme` 为总是允许。启用带 `skills/` 的插件时，其 skill 同步到 `~/.freehand/skills/<name>/`（写 `.freehand-plugin` 归属标记，停用/卸载移除，不覆盖用户同名 skill）。
 
 ## 插件兼容约定
 

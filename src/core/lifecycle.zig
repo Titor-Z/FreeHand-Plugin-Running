@@ -324,6 +324,7 @@ pub const LifecycleManager = struct {
             return error.Incompatible;
         }
         try self.resolvePermissions(record, &manifest, &.{});
+        self.syncSkills(record.id, dir);   // 随包 skill 同步到 ~/.freehand/skills/（不覆盖用户同名 skill）
 
         // 宿主半先启动，界面半后挂载；撤销时逆序即界面先、宿主后。
         if (manifest.host_entry) |entry| {
@@ -477,7 +478,82 @@ pub const LifecycleManager = struct {
             defer manifest.deinit();
             if (isPricingProtocol(manifest.host_protocol)) self.removePricingPublish();
         }
+        self.revertSkills(id);
         return host_effects.revert(self.allocator, self.io, self.home, id);
+    }
+
+    /// 同步插件随包的 `skills/<name>/` 到 `<home>/skills/<name>/`：目标不存在或属于本插件时覆盖复制，
+    /// 目标已存在且属于用户自己的同名 skill 时跳过（不覆盖用户 skill）。
+    fn syncSkills(self: *LifecycleManager, plugin_id: []const u8, plugin_dir: []const u8) void {
+        const src_root = std.fmt.allocPrint(self.allocator, "{s}/skills", .{plugin_dir}) catch return;
+        defer self.allocator.free(src_root);
+        var src = std.Io.Dir.cwd().openDir(self.io, src_root, .{ .iterate = true }) catch return;
+        defer src.close(self.io);
+        var it = src.iterate();
+        while (it.next(self.io) catch null) |entry| {
+            if (entry.kind != .directory) continue;
+            if (entry.name.len == 0 or entry.name[0] == '.') continue;
+            const src_path = std.fmt.allocPrint(self.allocator, "{s}/{s}", .{ src_root, entry.name }) catch continue;
+            defer self.allocator.free(src_path);
+            const dst_path = std.fmt.allocPrint(self.allocator, "{s}/skills/{s}", .{ self.home, entry.name }) catch continue;
+            defer self.allocator.free(dst_path);
+            const owned = self.skillOwnedBy(dst_path, plugin_id);
+            if (!owned and skillDirExists(self.io, dst_path)) continue;   // 用户自己的同名 skill 不覆盖
+            if (owned) std.Io.Dir.cwd().deleteTree(self.io, dst_path) catch continue;
+            self.copySkillTree(src_path, dst_path, 0) catch continue;
+            const marker = std.fmt.allocPrint(self.allocator, "{s}/.freehand-plugin", .{dst_path}) catch continue;
+            defer self.allocator.free(marker);
+            std.Io.Dir.cwd().writeFile(self.io, .{ .sub_path = marker, .data = plugin_id }) catch continue;
+        }
+    }
+
+    /// 移除由该插件同步的 skill：按 `.freehand-plugin` 标记匹配，不清除用户自己的 skill。
+    fn revertSkills(self: *LifecycleManager, plugin_id: []const u8) void {
+        const root = std.fmt.allocPrint(self.allocator, "{s}/skills", .{self.home}) catch return;
+        defer self.allocator.free(root);
+        var dir = std.Io.Dir.cwd().openDir(self.io, root, .{ .iterate = true }) catch return;
+        defer dir.close(self.io);
+        var it = dir.iterate();
+        while (it.next(self.io) catch null) |entry| {
+            if (entry.kind != .directory) continue;
+            const path = std.fmt.allocPrint(self.allocator, "{s}/{s}", .{ root, entry.name }) catch continue;
+            defer self.allocator.free(path);
+            if (self.skillOwnedBy(path, plugin_id)) std.Io.Dir.cwd().deleteTree(self.io, path) catch {};
+        }
+    }
+
+    /// 判断 skill 目录是否由指定插件同步：读取 `.freehand-plugin` 标记并与插件 id 比对。
+    fn skillOwnedBy(self: *LifecycleManager, path: []const u8, plugin_id: []const u8) bool {
+        const marker = std.fmt.allocPrint(self.allocator, "{s}/.freehand-plugin", .{path}) catch return false;
+        defer self.allocator.free(marker);
+        const bytes = std.Io.Dir.cwd().readFileAlloc(self.io, marker, self.allocator, .limited(256)) catch return false;
+        defer self.allocator.free(bytes);
+        return std.mem.eql(u8, bytes, plugin_id);
+    }
+
+    /// 递归复制 skill 目录（最多 3 层），用于把随包 skill 同步到用户目录。
+    fn copySkillTree(self: *LifecycleManager, src: []const u8, dst: []const u8, depth: usize) !void {
+        if (depth > 3) return;
+        try std.Io.Dir.cwd().createDirPath(self.io, dst);
+        var dir = std.Io.Dir.cwd().openDir(self.io, src, .{ .iterate = true }) catch return;
+        defer dir.close(self.io);
+        var it = dir.iterate();
+        while (try it.next(self.io)) |entry| {
+            if (entry.name.len == 0 or entry.name[0] == '.') continue;
+            const from = try std.fmt.allocPrint(self.allocator, "{s}/{s}", .{ src, entry.name });
+            defer self.allocator.free(from);
+            const to = try std.fmt.allocPrint(self.allocator, "{s}/{s}", .{ dst, entry.name });
+            defer self.allocator.free(to);
+            switch (entry.kind) {
+                .directory => try self.copySkillTree(from, to, depth + 1),
+                .file => {
+                    const data = std.Io.Dir.cwd().readFileAlloc(self.io, from, self.allocator, .limited(256 * 1024)) catch continue;
+                    defer self.allocator.free(data);
+                    try std.Io.Dir.cwd().writeFile(self.io, .{ .sub_path = to, .data = data });
+                },
+                else => {},
+            }
+        }
     }
 
     /// 读取清单并校验宿主版本兼容性与能力兼容性；返回的清单由调用方释放。
@@ -598,6 +674,13 @@ fn writePackage(
     defer allocator.free(script_path);
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = script_path, .data = script });
     return std.fmt.allocPrint(allocator, "{s}", .{dir});
+}
+
+/// 判断目录是否存在（用于 skill 同步判断是否为用户已有目录）。
+fn skillDirExists(io: std.Io, path: []const u8) bool {
+    var dir = std.Io.Dir.cwd().openDir(io, path, .{}) catch return false;
+    dir.close(io);
+    return true;
 }
 
 test "生命周期：安装、启用、停用、卸载与 effect 逆序" {

@@ -12,6 +12,7 @@ pub const pricing = @import("core/pricing.zig");
 pub const shared_state = @import("core/shared_state.zig");
 pub const usage = @import("core/usage.zig");
 pub const sessions = @import("core/sessions.zig");
+pub const theme = @import("core/theme.zig");
 
 test {
     _ = catalog;
@@ -27,4 +28,5 @@ test {
     _ = shared_state;
     _ = usage;
     _ = sessions;
+    _ = theme;
 }
